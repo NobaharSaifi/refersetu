@@ -757,6 +757,8 @@ def valid_payout_detail(text: str) -> bool:
 MINIAPP_SECRET_PATH = BASE_DIR / ".miniapp_secret"
 MINIAPP_URL_FILE = BASE_DIR / "miniapp_url.txt"
 MINIAPP_INDEX = BASE_DIR / "webapp" / "index.html"
+if not MINIAPP_INDEX.exists():
+    MINIAPP_INDEX = BASE_DIR / "index.html"
 MINIAPP_LINK_TTL_SECONDS = 7 * 24 * 60 * 60
 
 
@@ -1039,6 +1041,8 @@ def make_miniapp_server(
             if parsed.path in {"/manifest.json", "/sw.js", "/icon.jpg"}:
                 name = parsed.path.lstrip("/")
                 fpath = BASE_DIR / "webapp" / name
+                if not fpath.exists():
+                    fpath = BASE_DIR / name
                 try:
                     body = fpath.read_bytes()
                 except OSError:
