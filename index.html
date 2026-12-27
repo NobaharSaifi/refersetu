@@ -682,8 +682,6 @@
       });
   });
 
-  load();
-})();
   $("ad-btn").addEventListener("click", function(){
     var msg = $("ad-msg");
     function show(t){ msg.textContent = t; msg.classList.remove("hidden"); }
@@ -811,70 +809,8 @@
     }
     spawn(); tick();
   }
-  var deferredInstall = null;
-  window.addEventListener("beforeinstallprompt", function(e){ e.preventDefault(); deferredInstall = e; });
-  if ("serviceWorker" in navigator) { navigator.serviceWorker.register("/sw.js").catch(function(){}); }
-  function showInstallHelp(){
-    var msg = $("install-msg");
-    var ua = navigator.userAgent || "";
-    if (/iPhone|iPad|iPod/i.test(ua)) {
-      msg.innerHTML = "🍎 <b>iPhone:</b> Tap the <b>Share</b> button in Safari, then tap <b>Add to Home Screen</b>. ReferSetu app icon will appear on your home screen.";
-    } else {
-      msg.innerHTML = "🤖 <b>Android:</b> Tap the browser <b>⋮ menu</b>, then tap <b>Install app / Add to Home screen</b>. ReferSetu app icon will appear on your home screen.";
-    }
-    msg.classList.remove("hidden");
-    $("install-card").scrollIntoView({behavior:"smooth"});
-  }
-  $("install-btn").addEventListener("click", function(){
-    if (deferredInstall) {
-      deferredInstall.prompt();
-      deferredInstall.userChoice.then(function(){ deferredInstall = null; });
-    } else {
-      showInstallHelp();
-    }
-  });
-  if (params.get("install") === "1") { setTimeout(showInstallHelp, 600); }
-  function gameShow(t){ var m=$("game-msg"); m.innerHTML=t; m.classList.remove("hidden"); }
-  function gamePost(path, extra){
-    var body = {uid: uid, exp: exp, sig: sig};
-    if (extra) for (var k in extra) body[k]=extra[k];
-    return fetch(path, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)})
-      .then(function(r){ return r.json(); });
-  }
-  $("game-start-btn").addEventListener("click", function(){
-    gamePost("/api/game/start").then(function(d){
-      if (d && d.ok) {
-        $("game-play").classList.remove("hidden");
-        $("game-start-btn").classList.add("hidden");
-        gameShow("🎯 Game started! Guess the number. <b>3 tries</b> left.");
-      } else if (d && d.error === "daily_limit") {
-        gameShow("Daily game limit complete. Come back tomorrow!");
-      } else {
-        gameShow("Game could not start. Please try again.");
-      }
-    }).catch(function(){ gameShow("Network error. Please try again."); });
-  });
-  $("game-guess-btn").addEventListener("click", function(){
-    var g = parseInt($("game-guess").value, 10);
-    if (!g || g < 1 || g > 100) { gameShow("Enter a number between 1 and 100."); return; }
-    gamePost("/api/game/guess", {guess: g}).then(function(d){
-      if (!d || !d.ok) { gameShow("Start the game first."); return; }
-      if (d.result === "won") {
-        gameShow("🎉 <b>You won!</b> Secret number was <b>" + d.secret + "</b>." + (d.reward ? " <b>₹" + d.reward + "</b> added to your wallet!" : " Daily win reward already claimed today."));
-        $("game-play").classList.add("hidden");
-        if (window.Telegram && Telegram.WebApp.HapticFeedback) Telegram.WebApp.HapticFeedback.notificationOccurred("success");
-        load();
-      } else if (d.result === "lost") {
-        gameShow("😔 Game over! Secret number was <b>" + d.secret + "</b>. Try again.");
-        $("game-play").classList.add("hidden");
-        $("game-start-btn").classList.remove("hidden");
-        load();
-      } else {
-        gameShow((d.result === "higher" ? "⬆️ Secret number is <b>higher</b>." : "⬇️ Secret number is <b>lower</b>.") + " <b>" + d.tries_left + "</b> tries left.");
-      }
-      $("game-guess").value = "";
-    }).catch(function(){ gameShow("Network error. Please try again."); });
-  });
+  load();
+})();
 </script>
 </body>
 </html>
