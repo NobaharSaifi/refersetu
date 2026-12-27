@@ -1031,6 +1031,7 @@ def make_miniapp_server(
             try:
                 pairs = dict(urllib.parse.parse_qsl(init_data, keep_blank_values=True))
                 given_hash = pairs.pop("hash", "")
+                pairs.pop("signature", None)
                 check = "\n".join(f"{k}={pairs[k]}" for k in sorted(pairs))
                 secret_key = hmac.new(b"WebAppData", token.encode(), hashlib.sha256).digest()
                 calc = hmac.new(secret_key, check.encode(), hashlib.sha256).hexdigest()
