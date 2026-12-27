@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: refersetu
+    runtime: python
+    plan: free
+    buildCommand: "echo no build needed"
+    startCommand: "python3 bot.py"
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+      - key: ADMIN_IDS
+        value: "7967151535"
+      - key: CHANNEL_URL
+        value: "https://t.me/ReferSetuOfficial"
+      - key: MINI_APP_URL
+        value: "https://refersetu.onrender.com"
+      - key: MINIAPP_SECRET
+        generateValue: true
+      - key: REFERRAL_REWARD
+        value: "10"
+      - key: MIN_WITHDRAWAL_REFERRALS
+        value: "15"
+      - key: MIN_WITHDRAWAL_AMOUNT
+        value: "1300"
+      - key: WITHDRAWAL_FEE
+        value: "15"
+      - key: ADSGRAM_BLOCK_ID
+        value: "68372"
