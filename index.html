@@ -466,14 +466,19 @@
     }
   }
 
-  function load(){
+  function load(tries){
+    tries = tries || 0;
     fetch("/api/me?" + authQuery(), {headers: {"Accept": "application/json"}})
       .then(function(r){ return r.json().then(function(j){ return {status: r.status, body: j}; }); })
       .then(function(res){
         if (res.status === 200 && res.body.ok) { render(res.body); }
+        else if (tries < 4) { setTimeout(function(){ load(tries + 1); }, 2000); }
         else { showGate(); }
       })
-      .catch(function(){ showGate(); });
+      .catch(function(){
+        if (tries < 4) { setTimeout(function(){ load(tries + 1); }, 2000); }
+        else { showGate(); }
+      });
   }
 
   // Bottom navigation
