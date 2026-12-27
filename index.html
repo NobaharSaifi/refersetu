@@ -743,8 +743,13 @@
   function gamePost(path, extra){
     var body = authBody();
     if (extra) for (var k in extra) body[k]=extra[k];
-    return fetch(path, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)})
-      .then(function(r){ return r.json(); });
+    function attempt(){
+      return fetch(path, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)})
+        .then(function(r){ return r.json(); });
+    }
+    return attempt().catch(function(){
+      return new Promise(function(res){ setTimeout(res, 1500); }).then(attempt);
+    });
   }
   var gameRunning=false;
   $("game-start-btn").addEventListener("click", function(){
