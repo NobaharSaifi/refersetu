@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#12071f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ReferSetu">
+<link rel="apple-touch-icon" href="/icon.jpg">
+<title>ReferSetu — Royal Rewards</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://sad.adsgram.ai/js/sad.min.js"></script>
+<style>
+  :root{
+    --bg:#0b0614; --bg2:#170b2e; --card:rgba(255,255,255,.055);
+    --card-border:rgba(232,197,106,.22); --gold:#e8c56a; --gold2:#f6e2a4;
+    --gold-deep:#b8860b; --text:#f7f2e7; --muted:#b9aed0; --green:#3ddc97;
+    --red:#ff7a7a; --radius:22px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    color:var(--text); min-height:100vh;
+    background:
+      radial-gradient(600px 320px at 50% -80px, rgba(232,197,106,.20), transparent 60%),
+      radial-gradient(700px 500px at 110% 30%, rgba(106,47,190,.35), transparent 60%),
+      radial-gradient(600px 500px at -20% 80%, rgba(70,20,140,.30), transparent 60%),
+      linear-gradient(180deg,var(--bg2),var(--bg) 55%);
+    background-attachment:fixed;
+  }
+  .wrap{max-width:480px;margin:0 auto;padding:20px 18px 110px}
+  header{text-align:center;padding:8px 0 4px;animation:fadeDown .6s ease both}
+  .crown{width:58px;height:58px;margin:0 auto 8px;display:grid;place-items:center;
+    border-radius:18px;background:linear-gradient(145deg,rgba(232,197,106,.22),rgba(232,197,106,.05));
+    border:1px solid var(--card-border);box-shadow:0 10px 30px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.15)}
+  .crown svg{width:34px;height:34px}
+  h1{margin:0;font-size:27px;letter-spacing:.4px;font-weight:800;
+    background:linear-gradient(90deg,var(--gold2),var(--gold),#fff3cf);
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .tagline{color:var(--muted);font-size:13.5px;margin-top:4px}
+  .trust{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:14px 0 4px}
+  .chip{font-size:11.5px;font-weight:600;color:var(--gold2);
+    border:1px solid var(--card-border);background:rgba(232,197,106,.08);
+    padding:6px 11px;border-radius:999px}
+  .card{background:var(--card);border:1px solid var(--card-border);border-radius:var(--radius);
+    padding:20px;margin-top:16px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    box-shadow:0 18px 40px rgba(0,0,0,.40),inset 0 1px 0 rgba(255,255,255,.08);
+    animation:fadeUp .55s ease both}
+  .card:nth-of-type(2){animation-delay:.06s}.card:nth-of-type(3){animation-delay:.12s}
+  .label{font-size:12px;letter-spacing:1.6px;text-transform:uppercase;color:var(--muted);font-weight:700}
+  .balance{font-size:46px;font-weight:800;line-height:1.1;margin:6px 0 2px;
+    background:linear-gradient(90deg,#fff6da,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);font-size:13.5px}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+  .stat{background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.07);border-radius:16px;padding:13px 14px}
+  .stat .num{font-size:21px;font-weight:800;color:#fff}
+  .stat .cap{font-size:12px;color:var(--muted);margin-top:2px}
+  .progress-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+  .progress-head .count{font-size:20px;font-weight:800;color:var(--gold2)}
+  .bar{height:13px;border-radius:999px;background:rgba(255,255,255,.09);overflow:hidden;
+    border:1px solid rgba(255,255,255,.06)}
+  .bar > div{height:100%;width:0;border-radius:999px;
+    background:linear-gradient(90deg,var(--gold-deep),var(--gold),var(--gold2));
+    box-shadow:0 0 16px rgba(232,197,106,.55);transition:width 1s cubic-bezier(.22,1,.36,1)}
+  .linkbox{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.32);
+    border:1px dashed rgba(232,197,106,.4);border-radius:14px;padding:12px 14px;margin:14px 0;
+    font-size:13.5px;color:var(--gold2);word-break:break-all}
+  .btn{display:block;width:100%;border:0;cursor:pointer;border-radius:16px;padding:15px 18px;
+    font-size:16px;font-weight:800;letter-spacing:.2px;transition:transform .12s ease,filter .12s ease}
+  .btn:active{transform:scale(.98)}
+  .btn-gold{background:linear-gradient(135deg,var(--gold2),var(--gold) 55%,#c99a2e);color:#2a1c00;
+    box-shadow:0 12px 26px rgba(201,154,46,.35),inset 0 1px 0 rgba(255,255,255,.6)}
+  .btn-ghost{background:rgba(255,255,255,.06);color:var(--text);border:1px solid var(--card-border);margin-top:10px}
+  .btn[disabled]{opacity:.55;pointer-events:none}
+  .rules{text-align:center;color:var(--muted);font-size:12.5px;line-height:1.7;margin-top:18px}
+  .rules b{color:var(--gold2)}
+  section{display:none}
+  section.active{display:block;animation:fadeUp .4s ease both}
+  .row{display:flex;align-items:center;gap:13px;padding:14px 2px;border-bottom:1px solid rgba(255,255,255,.07)}
+  .row:last-child{border-bottom:0}
+  .avatar{width:44px;height:44px;flex:0 0 44px;border-radius:50%;display:grid;place-items:center;
+    font-weight:800;font-size:17px;color:#2a1c00;
+    background:linear-gradient(145deg,var(--gold2),var(--gold));box-shadow:0 6px 16px rgba(201,154,46,.35)}
+  .row .who{flex:1;min-width:0}
+  .row .name{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .date{font-size:12px;color:var(--muted);margin-top:2px}
+  .row .amt{font-weight:800;color:var(--green);font-size:16px}
+  .empty{text-align:center;padding:34px 12px;color:var(--muted)}
+  .empty .big{font-size:44px;margin-bottom:10px}
+  .empty .title{color:var(--text);font-weight:800;font-size:17px;margin-bottom:6px}
+  input[type=text]{width:100%;padding:15px 16px;border-radius:14px;font-size:16px;color:var(--text);
+    background:rgba(0,0,0,.32);border:1px solid var(--card-border);outline:none}
+  input[type=text]:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(232,197,106,.18)}
+  input::placeholder{color:#8d81a8}
+  .notice{border-radius:14px;padding:13px 15px;font-size:14px;line-height:1.55;margin-top:14px;display:none}
+  .notice.ok{display:block;background:rgba(61,220,151,.12);border:1px solid rgba(61,220,151,.4);color:#b9f4dc}
+  .notice.err{display:block;background:rgba(255,60,60,.16);border:1px solid rgba(255,80,80,.65);color:#ffe1e1;font-weight:700}
+  .amount-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:12px 0}
+  .amount-chip{border:1px solid var(--card-border);background:rgba(255,255,255,.06);color:var(--text);
+    border-radius:13px;padding:12px 4px;font-size:15px;font-weight:800;cursor:pointer}
+  .amount-chip.active{background:linear-gradient(135deg,var(--gold2),var(--gold));color:#2a1c00}
+  .summary{background:rgba(0,0,0,.28);border:1px solid var(--card-border);border-radius:14px;
+    padding:13px 15px;margin-top:12px;font-size:14px;line-height:1.9}
+  .summary b{color:var(--gold2)}
+  textarea{width:100%;min-height:110px;padding:15px 16px;border-radius:14px;font-size:16px;color:var(--text);
+    background:rgba(0,0,0,.32);border:1px solid var(--card-border);outline:none;resize:vertical;font-family:inherit}
+  textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(232,197,106,.18)}
+  .lock-emoji{font-size:52px;text-align:center;margin:6px 0 10px}
+  .center{text-align:center}
+  .pending-badge{display:inline-block;background:rgba(232,197,106,.14);color:var(--gold2);
+    border:1px solid var(--card-border);border-radius:999px;padding:6px 13px;font-size:12.5px;font-weight:700}
+  nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));
+    width:min(448px,calc(100% - 28px));display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px;
+    background:rgba(20,10,38,.82);border:1px solid var(--card-border);border-radius:20px;padding:7px;
+    backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 20px 44px rgba(0,0,0,.55);z-index:10}
+  nav button{border:0;background:transparent;color:var(--muted);font-size:13px;font-weight:700;
+    padding:11px 4px;border-radius:14px;cursor:pointer;transition:all .18s ease}
+  nav button .ico{display:block;font-size:19px;margin-bottom:2px}
+  nav button.active{background:linear-gradient(135deg,var(--gold2),var(--gold));color:#2a1c00;
+    box-shadow:0 8px 20px rgba(201,154,46,.35)}
+  .spinner{width:44px;height:44px;margin:70px auto 16px;border-radius:50%;
+    border:4px solid rgba(232,197,106,.2);border-top-color:var(--gold);animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  @keyframes fadeDown{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+  .hidden{display:none!important}
+
+  .slide-track{position:relative;height:62px;border-radius:999px;background:linear-gradient(90deg,#0d3b22,#14532d);border:1.5px solid #22c55e;overflow:hidden;margin-top:16px;touch-action:none;user-select:none;-webkit-user-select:none}
+  .slide-fill{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#16a34a,#22c55e);border-radius:999px}
+  .slide-text{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:800;color:#dcfce7;letter-spacing:.4px;pointer-events:none}
+  .slide-knob{position:absolute;left:4px;top:4px;width:54px;height:54px;border-radius:50%;background:linear-gradient(180deg,#4ade80,#16a34a);display:flex;align-items:center;justify-content:center;font-size:24px;box-shadow:0 4px 14px rgba(34,197,94,.55);cursor:grab;z-index:2}
+  .unlock-green{border-color:#22c55e !important;box-shadow:0 0 24px rgba(34,197,94,.35)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="crown" aria-hidden="true">
+      <svg viewBox="0 0 64 64" fill="none"><path d="M8 44 L14 20 L26 34 L32 14 L38 34 L50 20 L56 44 Z" fill="url(#g)"/><rect x="10" y="47" width="44" height="6" rx="3" fill="url(#g)"/><defs><linearGradient id="g" x1="0" y1="0" x2="64" y2="64"><stop stop-color="#f6e2a4"/><stop offset="1" stop-color="#c99a2e"/></linearGradient></defs></svg>
+    </div>
+    <h1>ReferSetu</h1>
+    <div class="tagline">Royal Rewards &bull; Refer friends, earn real money</div>
+    <div class="trust">
+      <span class="chip">🛡️ Secure Payouts</span>
+      <span class="chip">♾️ Unlimited Referrals</span>
+      <span class="chip">Min ₹1,300 • Charge ₹15</span>
+    </div>
+  </header>
+
+  <div id="loading">
+    <div class="spinner"></div>
+    <p class="center sub">Opening your royal wallet…</p>
+  </div>
+
+  <div id="gate" class="hidden">
+    <div class="card center">
+      <div class="lock-emoji">👑</div>
+      <h2 style="margin:0 0 8px">Open from the bot</h2>
+      <p class="sub" style="line-height:1.65;margin:0">Please open <b style="color:var(--gold2)">@ReferSetuBot</b> in Telegram and tap the
+      <b style="color:var(--gold2)">“Start Earning 🚀”</b> button. Your personal, secure link will bring you straight to your wallet.</p>
+    </div>
+  </div>
+
+  <main id="app" class="hidden">
+    <!-- HOME -->
+    <section id="tab-home" class="active">
+      <div class="card">
+        <div class="label">Wallet Balance</div>
+        <div class="balance" id="balance">₹0</div>
+        <div class="sub" id="welcome-line">Welcome to the Royal Club</div>
+        <div class="stats">
+          <div class="stat"><div class="num" id="stat-referrals">0</div><div class="cap">Total Referrals</div></div>
+          <div class="stat"><div class="num" id="stat-earned">₹0</div><div class="cap">Total Earned</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="progress-head">
+          <div>
+            <div class="label">Withdrawal Progress</div>
+            <div class="sub" id="progress-text" style="margin-top:4px"></div>
+          </div>
+          <div class="count" id="progress-count">0/15</div>
+        </div>
+        <div class="bar"><div id="progress-bar"></div></div>
+      </div>
+
+      <div class="card">
+        <div class="label">Your Referral Link</div>
+        <p class="sub" style="margin:8px 0 0;line-height:1.6">Share this link with <b style="color:var(--gold2)">unlimited friends</b>. Every friend who joins adds reward to your wallet instantly.</p>
+        <div class="linkbox" id="referral-link">—</div>
+        <button class="btn btn-gold" id="share-btn">📤 Share with Friends</button>
+        <button class="btn btn-ghost" id="copy-btn">🔗 Copy My Link</button>
+      </div>
+
+      <div class="card" id="game-card">
+        <div class="label">👑 Royal Coin Catch</div>
+        <p class="sub" style="margin:8px 0 0;line-height:1.65">Move the royal basket and catch falling <b style="color:var(--gold2)">gold coins 🪙</b>. Avoid bombs 💣 — one bomb ends the game!<br>Score <b style="color:var(--gold2)">30 = ₹5</b> • <b style="color:var(--gold2)">60 = ₹7</b> • <b style="color:var(--gold2)">100 = ₹10</b><br>❤️ <b style="color:var(--gold2)">3 lives every day</b> <span id="game-status"></span></p>
+        <button class="btn btn-gold" id="game-start-btn">🎮 Play • Use 1 Life</button>
+        <div class="hidden" id="game-play" style="margin-top:12px">
+          <div style="display:flex;justify-content:space-between;font-weight:800;color:var(--gold2);margin-bottom:6px">
+            <span>🪙 Score: <span id="game-score">0</span></span>
+            <span>⚡ Speed: <span id="game-speed">1x</span></span>
+          </div>
+          <canvas id="game-canvas" width="340" height="420" style="width:100%;border-radius:16px;background:linear-gradient(180deg,#1b0a33,#0d0518);border:1px solid rgba(245,197,66,.35);touch-action:none"></canvas>
+          <p class="sub" style="text-align:center;margin-top:6px">👆 Drag / move finger to move basket</p>
+        </div>
+        <p class="sub hidden" id="game-msg" style="margin-top:10px;line-height:1.7"></p>
+      </div>
+
+      <div class="card" id="install-card">
+        <div class="label">📲 Download App</div>
+        <p class="sub" style="margin:8px 0 0;line-height:1.6">Install ReferSetu on your phone home screen — works on <b style="color:var(--gold2)">Android &amp; iPhone</b>.</p>
+        <button class="btn btn-gold" id="install-btn">📲 Download App</button>
+        <p class="sub hidden" id="install-msg" style="margin-top:10px;line-height:1.7"></p>
+      </div>
+
+      <div class="card" id="ad-card">
+        <div class="label">📺 Watch Ad &amp; Earn</div>
+        <p class="sub" style="margin:8px 0 0;line-height:1.6">Watch a short ad and earn <b style="color:var(--gold2)">₹1</b> instantly. <span id="ad-status"></span></p>
+        <button class="btn btn-gold" id="ad-btn">📺 Watch Ad • Earn ₹1</button>
+        <p class="sub hidden" id="ad-msg" style="margin-top:10px"></p>
+      </div>
+
+      <div class="card" id="event-card">
+        <div class="label" id="event-title">🎉 Royal Launch Event</div>
+        <p class="sub" style="line-height:1.75;margin:8px 0 0" id="event-text"></p>
+        <div id="leaderboard-box" style="margin-top:10px"></div>
+        <a id="channel-btn" class="btn btn-ghost hidden" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">📢 Join Official Channel</a>
+      </div>
+
+      <p class="rules"><b>♾️ Unlimited referrals</b> &bull; Earn from friends, game &amp; ads<br>Minimum withdrawal <b>₹1,300</b> &bull; Charge <b>₹15</b> &bull; Secure payouts to Paytm / UPI<br>🛡️ 24/7 Support available</p>
+    </section>
+
+    <!-- HISTORY -->
+    <section id="tab-history">
+      <div class="card">
+        <div class="label">Referral History</div>
+        <div class="stats">
+          <div class="stat"><div class="num" id="hist-count">0</div><div class="cap">Total Referrals</div></div>
+          <div class="stat"><div class="num" id="hist-total">₹0</div><div class="cap">Total Amount</div></div>
+        </div>
+        <div id="history-list" style="margin-top:8px"></div>
+      </div>
+    </section>
+
+    <!-- WITHDRAW -->
+    <section id="tab-withdraw">
+      <div class="card" id="withdraw-locked">
+        <div class="lock-emoji">🔒</div>
+        <h2 class="center" style="margin:0 0 8px">Withdrawal Locked</h2>
+        <p class="center sub" id="locked-text" style="line-height:1.65;margin:0"></p>
+        <div class="bar" style="margin:18px 0 6px"><div id="locked-bar"></div></div>
+        <p class="center sub" id="locked-count"></p>
+        <button class="btn btn-gold" id="locked-refer-btn" style="margin-top:14px">🔗 Refer Friends &amp; Unlock</button>
+      </div>
+
+      <div class="card hidden center unlock-green" id="withdraw-slide">
+        <div class="lock-emoji">🔓</div>
+        <h2 style="margin:0 0 8px;color:#4ade80">Withdrawal Unlocked!</h2>
+        <p class="sub" style="line-height:1.65;margin:0">🎉 You completed 15 referrals.<br>Slide to unlock your payment options.</p>
+        <div class="slide-track" id="slide-track">
+          <div class="slide-fill" id="slide-fill"></div>
+          <div class="slide-text">Slide to Unlock &nbsp;›››</div>
+          <div class="slide-knob" id="slide-knob">🔓</div>
+        </div>
+      </div>
+
+      <div class="card hidden" id="withdraw-open">
+        <div class="summary" style="text-align:center;border-color:#22c55e;color:#bbf7d0;font-weight:800;margin-bottom:14px">🎉 Stage 1 Opened! 🔓<br><span style="font-weight:600;color:#dcfce7">You unlocked the withdrawal stage. Now choose your amount and payment option below.</span></div>
+        <div class="label">Withdraw Money</div>
+        <div class="balance" id="withdraw-amount" style="font-size:38px">₹0</div>
+        <p class="sub" style="line-height:1.65;margin:4px 0 6px">🎉 Withdrawal unlocked! Select your amount. Minimum <b style="color:var(--gold2)">₹1,300</b>, charge <b style="color:var(--gold2)">₹15</b>.</p>
+        <div class="amount-row">
+          <button class="amount-chip" data-amount="1300">₹1,300</button>
+          <button class="amount-chip" data-amount="2000">₹2,000</button>
+          <button class="amount-chip" data-amount="all">All</button>
+        </div>
+        <input type="text" id="amount-input" inputmode="numeric" placeholder="Or type amount (minimum ₹1,300)" autocomplete="off">
+        <div class="summary" id="withdraw-summary"></div>
+        <input type="text" id="payout-input" placeholder="Paytm number or UPI ID (e.g. name@paytm)" autocomplete="off" autocapitalize="none" style="margin-top:12px">
+        <div class="notice" id="withdraw-notice"></div>
+        <button class="btn btn-gold" id="withdraw-btn" style="margin-top:16px">💸 Request Withdrawal</button>
+      </div>
+
+      <div class="card hidden center" id="withdraw-pending">
+        <div class="lock-emoji">⏳</div>
+        <span class="pending-badge">Request Pending</span>
+        <h2 style="margin:14px 0 8px" id="pending-amount">₹0</h2>
+        <p class="sub" id="pending-detail" style="line-height:1.65;margin:0"></p>
+        <p class="sub" style="line-height:1.65">Our team is processing your payout to your Paytm / UPI. You will get a message in the bot once it is approved.</p>
+      </div>
+    </section>
+
+    <!-- SUPPORT -->
+    <section id="tab-support">
+      <div class="card">
+        <div class="label">24/7 Support</div>
+        <h2 style="margin:6px 0 8px">🛟 We are here to help</h2>
+        <p class="sub" style="line-height:1.65;margin:0 0 14px">Message us anytime — day or night. Our team replies in the bot as soon as possible. 🛡️</p>
+        <textarea id="support-input" placeholder="Write your problem or question…"></textarea>
+        <div class="notice" id="support-notice"></div>
+        <button class="btn btn-gold" id="support-btn" style="margin-top:14px">📩 Send to Support</button>
+      </div>
+      <p class="rules">ReferSetu never asks for your password or OTP.<br>Never pay anyone to receive your withdrawal.</p>
+    </section>
+  </main>
+</div>
+
+<nav id="bottom-nav" class="hidden">
+  <button data-tab="home" class="active"><span class="ico">👑</span>Home</button>
+  <button data-tab="history"><span class="ico">📜</span>History</button>
+  <button data-tab="withdraw"><span class="ico">💸</span>Withdraw</button>
+  <button data-tab="support"><span class="ico">🛟</span>Support</button>
+</nav>
+
+<script>
+(function(){
+  "use strict";
+  var tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+  if (tg) {
+    try { tg.ready(); tg.expand(); } catch(e){}
+    try { tg.setHeaderColor("#170b2e"); tg.setBackgroundColor("#0b0614"); } catch(e){}
+  }
+  function haptic(kind){
+    try { if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred(kind || "success"); } catch(e){}
+  }
+  function esc(s){
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function money(n){ return "₹" + Number(n || 0).toLocaleString("en-IN"); }
+  function $(id){ return document.getElementById(id); }
+
+  var params = new URLSearchParams(window.location.search);
+  var uid = params.get("uid"), exp = params.get("exp"), sig = params.get("sig");
+  var state = null;
+
+  function showGate(){
+    $("loading").classList.add("hidden");
+    $("gate").classList.remove("hidden");
+  }
+  if (!uid || !exp || !sig) { showGate(); return; }
+
+  function authQuery(){
+    return "uid=" + encodeURIComponent(uid) + "&exp=" + encodeURIComponent(exp) + "&sig=" + encodeURIComponent(sig);
+  }
+
+  function render(data){
+    state = data;
+    $("loading").classList.add("hidden");
+    $("gate").classList.add("hidden");
+    $("app").classList.remove("hidden");
+    $("bottom-nav").classList.remove("hidden");
+
+    $("balance").textContent = money(data.balance);
+    var first = data.user && data.user.first_name;
+    $("welcome-line").textContent = first ? ("Welcome, " + first + " 👑") : "Welcome to the Royal Club";
+    $("stat-referrals").textContent = data.referral_count;
+    $("stat-earned").textContent = money(data.referral_total);
+    $("referral-link").textContent = data.referral_link;
+    window.__ads = data.ads || null;
+    if (data.game) {
+      $("game-status").textContent = "(" + data.game.plays_today + "/" + data.game.daily_limit + " games today)";
+      if (data.game.plays_today >= data.game.daily_limit) {
+        $("game-start-btn").disabled = true;
+        $("game-start-btn").textContent = "✅ Daily game limit complete";
+      }
+    }
+    if (window.__ads) {
+      $("ad-status").textContent = "(" + window.__ads.watched_today + "/" + window.__ads.daily_limit + " today)";
+      if (window.__ads.watched_today >= window.__ads.daily_limit) {
+        $("ad-btn").disabled = true;
+        $("ad-btn").textContent = "✅ Daily ad limit complete";
+      }
+    }
+
+    var pct = Math.min(100, Math.round(100 * data.referral_count / Math.max(1, data.withdrawal_target)));
+    $("progress-count").textContent = data.referral_count + "/" + data.withdrawal_target;
+    $("progress-text").textContent = data.withdrawal_unlocked
+      ? "🎉 Withdrawal unlocked — cash out anytime"
+      : ("Refer " + data.referrals_remaining + " more friend(s) to unlock " + money(data.unlock_amount));
+    requestAnimationFrame(function(){ $("progress-bar").style.width = pct + "%"; });
+
+    // Event + leaderboard + channel
+    if (data.event) {
+      $("event-title").textContent = data.event.title;
+      $("event-text").innerHTML =
+        "📅 Event last date: <b style='color:var(--gold2)'>" + esc(data.event.ends) + "</b><br>" +
+        "🏦 Withdrawal confirmation date: <b style='color:var(--gold2)'>" + esc(data.event.payout_confirm_date) + "</b><br>" +
+        "🗓️ " + esc(data.event.payout_schedule);
+      if (data.event.channel_url) {
+        var channelBtn = $("channel-btn");
+        channelBtn.href = data.event.channel_url;
+        channelBtn.classList.remove("hidden");
+      }
+    }
+    var board = $("leaderboard-box");
+    if (data.leaderboard && data.leaderboard.length) {
+      board.innerHTML = '<div class="label" style="margin-bottom:4px">👑 Top Royal Referrers</div>' +
+        data.leaderboard.map(function(row, i){
+          return '<div class="row"><div class="avatar">' + (i + 1) + '</div>' +
+            '<div class="who"><div class="name">' + esc(row.name) + '</div>' +
+            '<div class="date">Royal Member</div></div>' +
+            '<div class="amt">' + row.referrals + ' referrals</div></div>';
+        }).join("");
+    } else {
+      board.innerHTML = "";
+    }
+
+    // History
+    $("hist-count").textContent = data.referral_count;
+    $("hist-total").textContent = money(data.referral_total);
+    var list = $("history-list");
+    if (!data.history || data.history.length === 0) {
+      list.innerHTML = '<div class="empty"><div class="big">👑</div>' +
+        '<div class="title">No referrals yet</div>' +
+        '<div>Share your link with friends.<br>Every friend who joins adds reward to your wallet.</div></div>';
+    } else {
+      list.innerHTML = data.history.map(function(h){
+        var initial = esc((h.first_name || h.username || "?").trim().charAt(0).toUpperCase() || "?");
+        return '<div class="row"><div class="avatar">' + initial + '</div>' +
+          '<div class="who"><div class="name">' + esc(h.name) + '</div>' +
+          '<div class="date">' + esc(h.date) + ' &bull; Referral successful</div></div>' +
+          '<div class="amt">+' + money(h.amount) + '</div></div>';
+      }).join("");
+    }
+
+    // Withdraw states
+    var locked = $("withdraw-locked"), open = $("withdraw-open"), pending = $("withdraw-pending"), slide = $("withdraw-slide");
+    locked.classList.add("hidden"); open.classList.add("hidden"); pending.classList.add("hidden"); slide.classList.add("hidden");
+    if (data.pending_withdrawal) {
+      pending.classList.remove("hidden");
+      $("pending-amount").textContent = money(data.pending_withdrawal.amount);
+      $("pending-detail").textContent = "Request #" + data.pending_withdrawal.id +
+        " • Charge " + money(data.pending_withdrawal.fee || 0) +
+        " • You receive " + money(data.pending_withdrawal.net_amount != null ? data.pending_withdrawal.net_amount : data.pending_withdrawal.amount) +
+        " • Payout to " + data.pending_withdrawal.payout_detail;
+    } else if (data.withdrawal_unlocked && !window.__slideDone) {
+      slide.classList.remove("hidden");
+      $("withdraw-amount").textContent = money(data.balance);
+    } else if (data.withdrawal_unlocked) {
+      open.classList.remove("hidden");
+      $("withdraw-amount").textContent = money(data.balance);
+      $("withdraw-btn").disabled = false;
+      $("withdraw-btn").textContent = "💸 Request Withdrawal";
+      updateSummary();
+    } else {
+      locked.classList.remove("hidden");
+      $("locked-text").innerHTML = "Complete <b style='color:var(--gold2)'>" + data.withdrawal_target +
+        " referrals</b> to unlock withdrawals of <b style='color:var(--gold2)'>" + money(data.unlock_amount) +
+        "</b>.<br>Just <b style='color:var(--gold2)'>" + data.referrals_remaining + " more</b> to go.";
+      $("locked-count").textContent = data.referral_count + " / " + data.withdrawal_target + " referrals";
+      requestAnimationFrame(function(){ $("locked-bar").style.width = pct + "%"; });
+    }
+  }
+
+  function load(){
+    fetch("/api/me?" + authQuery(), {headers: {"Accept": "application/json"}})
+      .then(function(r){ return r.json().then(function(j){ return {status: r.status, body: j}; }); })
+      .then(function(res){
+        if (res.status === 200 && res.body.ok) { render(res.body); }
+        else { showGate(); }
+      })
+      .catch(function(){ showGate(); });
+  }
+
+  // Bottom navigation
+  document.querySelectorAll("#bottom-nav button").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      document.querySelectorAll("#bottom-nav button").forEach(function(b){ b.classList.remove("active"); });
+      btn.classList.add("active");
+      ["home","history","withdraw","support"].forEach(function(name){
+        $("tab-" + name).classList.toggle("active", name === btn.dataset.tab);
+      });
+      haptic("success");
+      window.scrollTo({top: 0, behavior: "smooth"});
+    });
+  });
+  function goTab(name){
+    document.querySelector('#bottom-nav button[data-tab="' + name + '"]').click();
+  }
+  $("locked-refer-btn").addEventListener("click", function(){ goTab("home"); });
+
+  // Copy + Share
+  $("copy-btn").addEventListener("click", function(){
+    if (!state) return;
+    var link = state.referral_link, btn = $("copy-btn");
+    function done(){ btn.textContent = "✅ Link Copied!"; haptic("success");
+      setTimeout(function(){ btn.textContent = "🔗 Copy My Link"; }, 2000); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(done).catch(function(){ fallback(); });
+    } else { fallback(); }
+    function fallback(){
+      var ta = document.createElement("textarea");
+      ta.value = link; document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); } catch(e){}
+      document.body.removeChild(ta); done();
+    }
+  });
+  $("share-btn").addEventListener("click", function(){
+    if (!state) return;
+    var text = "👑 Join the Royal Club on ReferSetu! Refer unlimited friends, play games, watch ads and earn rewards.";
+    var shareUrl = "https://t.me/share/url?url=" + encodeURIComponent(state.referral_link) +
+                   "&text=" + encodeURIComponent(text);
+    haptic("success");
+    if (tg && tg.openTelegramLink) { tg.openTelegramLink(shareUrl); }
+    else { window.open(shareUrl, "_blank"); }
+  });
+
+  // Amount selection
+  function selectedAmount(){
+    var raw = $("amount-input").value.replace(/[^0-9]/g, "");
+    return raw ? parseInt(raw, 10) : 0;
+  }
+  function updateSummary(){
+    if (!state) return;
+    var amount = selectedAmount();
+    var fee = state.withdrawal_fee != null ? state.withdrawal_fee : 15;
+    var min = state.min_withdrawal_amount != null ? state.min_withdrawal_amount : 500;
+    var box = $("withdraw-summary");
+    if (!amount) {
+      box.innerHTML = "Select an amount above.<br>Minimum withdrawal <b>" + money(min) +
+        "</b> &bull; Charge <b>" + money(fee) + "</b>";
+      return;
+    }
+    box.innerHTML = "Withdrawal amount: <b>" + money(amount) + "</b><br>" +
+      "Charge: <b>− " + money(fee) + "</b><br>" +
+      "You will receive: <b>" + money(Math.max(0, amount - fee)) + "</b>";
+  }
+  document.querySelectorAll(".amount-chip").forEach(function(chip){
+    chip.addEventListener("click", function(){
+      document.querySelectorAll(".amount-chip").forEach(function(c){ c.classList.remove("active"); });
+      chip.classList.add("active");
+      var value = chip.dataset.amount === "all" && state ? state.balance : chip.dataset.amount;
+      $("amount-input").value = value;
+      updateSummary(); haptic("success");
+    });
+  });
+  $("amount-input").addEventListener("input", function(){
+    document.querySelectorAll(".amount-chip").forEach(function(c){ c.classList.remove("active"); });
+    updateSummary();
+  });
+
+  // Slide to unlock
+  (function(){
+    var track = $("slide-track"), knob = $("slide-knob"), fill = $("slide-fill");
+    if (!track) return;
+    var dragging = false, startX = 0, maxX = 0;
+    function setX(x){
+      x = Math.max(0, Math.min(maxX, x));
+      knob.style.left = (4 + x) + "px";
+      fill.style.width = (x + 58) + "px";
+      return x;
+    }
+    function begin(clientX){
+      dragging = true;
+      maxX = track.clientWidth - knob.clientWidth - 8;
+      startX = clientX - (knob.offsetLeft - 4);
+    }
+    function move(clientX){
+      if (!dragging) return;
+      var x = setX(clientX - startX);
+      if (x >= maxX - 2) {
+        dragging = false;
+        knob.textContent = "✅";
+        if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("success");
+        window.__slideDone = true;
+        setTimeout(function(){
+          $("withdraw-slide").classList.add("hidden");
+          $("withdraw-open").classList.remove("hidden");
+        }, 350);
+      }
+    }
+    function end(){
+      if (!dragging) return;
+      dragging = false;
+      knob.style.transition = "left .25s"; fill.style.transition = "width .25s";
+      setX(0);
+      setTimeout(function(){ knob.style.transition = ""; fill.style.transition = ""; }, 260);
+    }
+    knob.addEventListener("pointerdown", function(e){ knob.setPointerCapture(e.pointerId); begin(e.clientX); });
+    knob.addEventListener("pointermove", function(e){ move(e.clientX); });
+    knob.addEventListener("pointerup", end);
+    knob.addEventListener("pointercancel", end);
+  })();
+
+  // Withdraw submit
+  $("withdraw-btn").addEventListener("click", function(){
+    var detail = $("payout-input").value.trim();
+    var notice = $("withdraw-notice");
+    var btn = $("withdraw-btn");
+    var amount = selectedAmount();
+    var min = state && state.min_withdrawal_amount != null ? state.min_withdrawal_amount : 500;
+    notice.className = "notice"; notice.textContent = "";
+    function fail(msg){
+      notice.className = "notice err"; notice.textContent = msg; haptic("error");
+    }
+    if (!state || state.balance < min) {
+      fail("❌ No money to withdraw. Your balance is " + money(state ? state.balance : 0) +
+           ". Minimum withdrawal is " + money(min) + ".");
+      return;
+    }
+    if (!amount || amount < min) {
+      fail("⚠️ Minimum withdrawal is " + money(min) + ". Please select a bigger amount.");
+      return;
+    }
+    if (amount > state.balance) {
+      fail("❌ No money — this amount is more than your wallet balance (" + money(state.balance) + ").");
+      return;
+    }
+    if (!detail) {
+      fail("Please enter your Paytm number or UPI ID.");
+      return;
+    }
+    btn.disabled = true; btn.textContent = "Sending request…";
+    fetch("/api/withdraw", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({uid: uid, exp: exp, sig: sig, payout_detail: detail, amount: amount})
+    })
+      .then(function(r){ return r.json().then(function(j){ return {status: r.status, body: j}; }); })
+      .then(function(res){
+        if (res.body && res.body.ok) {
+          notice.className = "notice ok";
+          notice.textContent = "✅ " + res.body.message;
+          haptic("success");
+          setTimeout(load, 900);
+        } else {
+          notice.className = "notice err";
+          notice.textContent = (res.body && res.body.message) || "Something went wrong. Please try again.";
+          haptic("error");
+          btn.disabled = false; btn.textContent = "💸 Request Withdrawal";
+        }
+      })
+      .catch(function(){
+        notice.className = "notice err";
+        notice.textContent = "Network error. Please check your connection and try again.";
+        btn.disabled = false; btn.textContent = "💸 Request Withdrawal";
+      });
+  });
+
+  // Support submit
+  $("support-btn").addEventListener("click", function(){
+    var message = $("support-input").value.trim();
+    var notice = $("support-notice");
+    var btn = $("support-btn");
+    notice.className = "notice"; notice.textContent = "";
+    if (!message) {
+      notice.className = "notice err";
+      notice.textContent = "Please write your message first.";
+      haptic("error"); return;
+    }
+    btn.disabled = true; btn.textContent = "Sending…";
+    fetch("/api/support", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({uid: uid, exp: exp, sig: sig, message: message})
+    })
+      .then(function(r){ return r.json().then(function(j){ return {status: r.status, body: j}; }); })
+      .then(function(res){
+        if (res.body && res.body.ok) {
+          notice.className = "notice ok";
+          notice.textContent = res.body.message;
+          $("support-input").value = "";
+          haptic("success");
+        } else {
+          notice.className = "notice err";
+          notice.textContent = (res.body && res.body.message) || "Something went wrong. Please try again.";
+          haptic("error");
+        }
+        btn.disabled = false; btn.textContent = "📩 Send to Support";
+      })
+      .catch(function(){
+        notice.className = "notice err";
+        notice.textContent = "Network error. Please try again.";
+        btn.disabled = false; btn.textContent = "📩 Send to Support";
+      });
+  });
+
+  load();
+})();
+  $("ad-btn").addEventListener("click", function(){
+    var msg = $("ad-msg");
+    function show(t){ msg.textContent = t; msg.classList.remove("hidden"); }
+    var ads = window.__ads;
+    if (!ads || !ads.block_id) { show("Ads are starting soon. Please check again later."); return; }
+    if (!window.Adsgram) { show("Ad is loading, please try again in a few seconds."); return; }
+    $("ad-btn").disabled = true;
+    var controller = window.Adsgram.init({ blockId: ads.block_id });
+    controller.show().then(function(){
+      return fetch("/api/ad-reward", {method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({uid: uid, exp: exp, sig: sig})});
+    }).then(function(r){ return r.json(); }).then(function(d){
+      if (d && d.ok) {
+        show("🎉 ₹1 added to your wallet!");
+        if (window.Telegram && Telegram.WebApp.HapticFeedback) Telegram.WebApp.HapticFeedback.notificationOccurred("success");
+        load();
+      } else if (d && d.error === "daily_limit") {
+        show("Daily ad limit complete. Come back tomorrow!");
+      } else {
+        show("Reward could not be added. Please try again.");
+      }
+      $("ad-btn").disabled = false;
+    }).catch(function(){
+      show("Ad was not completed. Watch the full ad to earn ₹1.");
+      $("ad-btn").disabled = false;
+    });
+  });
+  var deferredInstall = null;
+  window.addEventListener("beforeinstallprompt", function(e){ e.preventDefault(); deferredInstall = e; });
+  if ("serviceWorker" in navigator) { navigator.serviceWorker.register("/sw.js").catch(function(){}); }
+  function showInstallHelp(){
+    var msg = $("install-msg");
+    var ua = navigator.userAgent || "";
+    if (/iPhone|iPad|iPod/i.test(ua)) {
+      msg.innerHTML = "🍎 <b>iPhone:</b> Tap the <b>Share</b> button in Safari, then tap <b>Add to Home Screen</b>. ReferSetu app icon will appear on your home screen.";
+    } else {
+      msg.innerHTML = "🤖 <b>Android:</b> Tap the browser <b>⋮ menu</b>, then tap <b>Install app / Add to Home screen</b>. ReferSetu app icon will appear on your home screen.";
+    }
+    msg.classList.remove("hidden");
+    $("install-card").scrollIntoView({behavior:"smooth"});
+  }
+  $("install-btn").addEventListener("click", function(){
+    if (deferredInstall) {
+      deferredInstall.prompt();
+      deferredInstall.userChoice.then(function(){ deferredInstall = null; });
+    } else {
+      showInstallHelp();
+    }
+  });
+  if (params.get("install") === "1") { setTimeout(showInstallHelp, 600); }
+  function gameShow(t){ var m=$("game-msg"); m.innerHTML=t; m.classList.remove("hidden"); }
+  function gamePost(path, extra){
+    var body = {uid: uid, exp: exp, sig: sig};
+    if (extra) for (var k in extra) body[k]=extra[k];
+    return fetch(path, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)})
+      .then(function(r){ return r.json(); });
+  }
+  var gameRunning=false;
+  $("game-start-btn").addEventListener("click", function(){
+    if (gameRunning) return;
+    gamePost("/api/game/start").then(function(d){
+      if (d && d.ok) { startCoinGame(); }
+      else if (d && d.error === "daily_limit") { gameShow("❤️ All 3 lives used today. Come back tomorrow for 3 new lives!"); }
+      else { gameShow("Game could not start. Please try again."); }
+    }).catch(function(){ gameShow("Network error. Please try again."); });
+  });
+  function startCoinGame(){
+    gameRunning=true;
+    $("game-play").classList.remove("hidden");
+    $("game-start-btn").classList.add("hidden");
+    gameShow("🪙 Catch the coins! Avoid bombs 💣");
+    var cv=$("game-canvas"), ctx=cv.getContext("2d");
+    var W=cv.width, H=cv.height;
+    var basket={x:W/2, w:76, h:22, y:H-38};
+    var items=[], score=0, speed=2.2, frame=0, alive=true;
+    $("game-score").textContent="0"; $("game-speed").textContent="1x";
+    function moveTo(clientX){
+      var r=cv.getBoundingClientRect();
+      basket.x=(clientX-r.left)*(W/r.width);
+      basket.x=Math.max(basket.w/2, Math.min(W-basket.w/2, basket.x));
+    }
+    cv.onpointermove=function(e){ moveTo(e.clientX); };
+    cv.onpointerdown=function(e){ moveTo(e.clientX); };
+    function spawn(){
+      var bomb=Math.random()<0.16;
+      items.push({x:20+Math.random()*(W-40), y:-24, v:speed+Math.random()*1.6, bomb:bomb, r:bomb?15:14});
+    }
+    function endGame(){
+      if(!alive) return; alive=false; gameRunning=false;
+      gamePost("/api/game/finish",{score:score}).then(function(d){
+        var reward=(d&&d.reward)||0;
+        gameShow("💥 Game over! Score: <b>"+score+"</b>"+(reward?" — 🎉 <b>₹"+reward+"</b> added to your wallet!":(score>=30?" — daily win reward already claimed today.":" — score 30+ to win ₹5.")));
+        if(reward && window.Telegram && Telegram.WebApp.HapticFeedback) Telegram.WebApp.HapticFeedback.notificationOccurred("success");
+        $("game-start-btn").classList.remove("hidden");
+        $("game-start-btn").textContent="🎮 Play Again • Use 1 Life";
+        load();
+      }).catch(function(){ gameShow("Score could not be saved. Please try again."); });
+    }
+    function tick(){
+      if(!alive) return;
+      frame++;
+      if(frame%42===0) spawn();
+      if(frame%480===0){ speed+=0.7; $("game-speed").textContent=(speed/2.2).toFixed(1)+"x"; }
+      ctx.clearRect(0,0,W,H);
+      // basket
+      ctx.font="34px serif"; ctx.textAlign="center";
+      ctx.fillText("🧺", basket.x, basket.y+16);
+      ctx.font="18px serif"; ctx.fillText("👑", basket.x, basket.y-14);
+      for(var i=items.length-1;i>=0;i--){
+        var it=items[i]; it.y+=it.v;
+        ctx.font=(it.bomb?"28px":"26px")+" serif";
+        ctx.fillText(it.bomb?"💣":"🪙", it.x, it.y);
+        if(it.y>basket.y-8 && it.y<basket.y+22 && Math.abs(it.x-basket.x)<basket.w/2+8){
+          if(it.bomb){ endGame(); return; }
+          score+=2; $("game-score").textContent=score;
+          if(window.Telegram && Telegram.WebApp.HapticFeedback) Telegram.WebApp.HapticFeedback.impactOccurred("light");
+          items.splice(i,1); continue;
+        }
+        if(it.y>H+30){
+          if(!it.bomb){ /* missed coin */ }
+          items.splice(i,1);
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+    spawn(); tick();
+  }
+  var deferredInstall = null;
+  window.addEventListener("beforeinstallprompt", function(e){ e.preventDefault(); deferredInstall = e; });
+  if ("serviceWorker" in navigator) { navigator.serviceWorker.register("/sw.js").catch(function(){}); }
+  function showInstallHelp(){
+    var msg = $("install-msg");
+    var ua = navigator.userAgent || "";
+    if (/iPhone|iPad|iPod/i.test(ua)) {
+      msg.innerHTML = "🍎 <b>iPhone:</b> Tap the <b>Share</b> button in Safari, then tap <b>Add to Home Screen</b>. ReferSetu app icon will appear on your home screen.";
+    } else {
+      msg.innerHTML = "🤖 <b>Android:</b> Tap the browser <b>⋮ menu</b>, then tap <b>Install app / Add to Home screen</b>. ReferSetu app icon will appear on your home screen.";
+    }
+    msg.classList.remove("hidden");
+    $("install-card").scrollIntoView({behavior:"smooth"});
+  }
+  $("install-btn").addEventListener("click", function(){
+    if (deferredInstall) {
+      deferredInstall.prompt();
+      deferredInstall.userChoice.then(function(){ deferredInstall = null; });
+    } else {
+      showInstallHelp();
+    }
+  });
+  if (params.get("install") === "1") { setTimeout(showInstallHelp, 600); }
+  function gameShow(t){ var m=$("game-msg"); m.innerHTML=t; m.classList.remove("hidden"); }
+  function gamePost(path, extra){
+    var body = {uid: uid, exp: exp, sig: sig};
+    if (extra) for (var k in extra) body[k]=extra[k];
+    return fetch(path, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)})
+      .then(function(r){ return r.json(); });
+  }
+  $("game-start-btn").addEventListener("click", function(){
+    gamePost("/api/game/start").then(function(d){
+      if (d && d.ok) {
+        $("game-play").classList.remove("hidden");
+        $("game-start-btn").classList.add("hidden");
+        gameShow("🎯 Game started! Guess the number. <b>3 tries</b> left.");
+      } else if (d && d.error === "daily_limit") {
+        gameShow("Daily game limit complete. Come back tomorrow!");
+      } else {
+        gameShow("Game could not start. Please try again.");
+      }
+    }).catch(function(){ gameShow("Network error. Please try again."); });
+  });
+  $("game-guess-btn").addEventListener("click", function(){
+    var g = parseInt($("game-guess").value, 10);
+    if (!g || g < 1 || g > 100) { gameShow("Enter a number between 1 and 100."); return; }
+    gamePost("/api/game/guess", {guess: g}).then(function(d){
+      if (!d || !d.ok) { gameShow("Start the game first."); return; }
+      if (d.result === "won") {
+        gameShow("🎉 <b>You won!</b> Secret number was <b>" + d.secret + "</b>." + (d.reward ? " <b>₹" + d.reward + "</b> added to your wallet!" : " Daily win reward already claimed today."));
+        $("game-play").classList.add("hidden");
+        if (window.Telegram && Telegram.WebApp.HapticFeedback) Telegram.WebApp.HapticFeedback.notificationOccurred("success");
+        load();
+      } else if (d.result === "lost") {
+        gameShow("😔 Game over! Secret number was <b>" + d.secret + "</b>. Try again.");
+        $("game-play").classList.add("hidden");
+        $("game-start-btn").classList.remove("hidden");
+        load();
+      } else {
+        gameShow((d.result === "higher" ? "⬆️ Secret number is <b>higher</b>." : "⬇️ Secret number is <b>lower</b>.") + " <b>" + d.tries_left + "</b> tries left.");
+      }
+      $("game-guess").value = "";
+    }).catch(function(){ gameShow("Network error. Please try again."); });
+  });
+</script>
+</body>
+</html>
