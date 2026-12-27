@@ -1620,8 +1620,7 @@ class ReferralBot:
                     int(result["referrer_id"]),
                     "👑 New successful referral! 👑\n\n"
                     f"👤 {new_user_label}\n"
-                    f"💰 +{money(int(result['reward']))} added to your wallet.\n\n"
-                    f"{self.wallet_text(int(result['referrer_id']))}",
+                    f"💰 +{money(int(result['reward']))} added to your wallet. Open the app to see your balance.",
                     self.main_keyboard(int(result["referrer_id"])),
                 )
             except Exception as exc:  # Referrer may have blocked the bot.
@@ -1655,7 +1654,6 @@ class ReferralBot:
                 "Tap LAUNCH APP to open it right here in Telegram. 👑",
                 launch_keyboard,
             )
-        self.send(chat_id, self.wallet_text(int(user["id"])), self.main_keyboard(int(user["id"])))
 
     def handle_admin_withdrawals(self, chat_id: int) -> None:
         rows = self.store.pending_withdrawals()
@@ -1792,39 +1790,9 @@ class ReferralBot:
 
         if command == "/start":
             self.handle_start(message, text)
-        elif command in {"/wallet", "/balance"} or text == "👑 Wallet":
-            self.send(chat_id, self.wallet_text(user_id), self.main_keyboard(user_id))
-        elif command in {"/refer", "/invite"} or text in {"🔗 Refer & Earn", "🔗 Refer Karo"}:
-            share_url = "https://t.me/share/url?" + urllib.parse.urlencode(
-                {
-                    "url": self.referral_link(user_id),
-                    "text": (
-                        f"👑 Join the Royal Club! Earn "
-                        "Rewards for every referral. Unlimited referrals allowed."
-                    ),
-                }
-            )
-            self.send(
-                chat_id,
-                self.referral_text(user_id),
-                {"inline_keyboard": [[{"text": "📤 Share with friends", "url": share_url}]]},
-            )
-        elif command in {"/history", "/referrals"} or text == "📜 History":
-            self.send(chat_id, self.history_text(user_id), self.main_keyboard(user_id))
-        elif command == "/withdraw" or text == "💸 Withdraw":
-            self.start_withdrawal(chat_id, user_id)
-        elif command == "/leaderboard":
-            rows = self.store.leaderboard()
-            if not rows:
-                self.send(chat_id, "The leaderboard is empty for now.", self.main_keyboard(user_id))
-            else:
-                lines = ["👑 ROYAL LEADERBOARD 👑\n"]
-                for index, row in enumerate(rows, start=1):
-                    lines.append(
-                        f"{index}. {display_name(row)} — {row['referral_count']} referrals "
-                        f"({money(int(row['referral_total']))})"
-                    )
-                self.send(chat_id, "\n".join(lines), self.main_keyboard(user_id))
+        elif command in {"/wallet", "/balance", "/history", "/referrals", "/withdraw", "/refer", "/invite", "/leaderboard"} or text in {"👑 Wallet", "📜 History", "💸 Withdraw", "🔗 Refer & Earn", "🔗 Refer Karo"}:
+            self.set_menu_button(chat_id, user_id, force=True)
+            self.send(chat_id, "👑 Everything is inside the app.\nTap the blue Start Earning 🚀 button below.", self.launch_inline_keyboard(user_id))
         elif command == "/withdrawals" and user_id in self.config.admin_ids:
             self.handle_admin_withdrawals(chat_id)
         elif command == "/approve" and user_id in self.config.admin_ids:
