@@ -2003,6 +2003,15 @@ class ReferralBot:
             print(f"Mini App server listening on 127.0.0.1:{self.config.miniapp_port}")
         except OSError as exc:
             print(f"Mini App server could not start: {exc}", file=sys.stderr)
+        try:
+            self.api.call("setMyCommands", {"commands": [
+                {"command": "start", "description": "🚀 Start Earning — Open App"},
+                {"command": "event", "description": "👑 Royal Launch Event"},
+                {"command": "support", "description": "🛟 24/7 Support"},
+                {"command": "help", "description": "❓ Help"},
+            ]})
+        except Exception as exc:
+            print(f"Could not set commands: {exc}", file=sys.stderr)
         threading.Thread(target=self._menu_watcher, daemon=True).start()
         print(f"@{self.bot_username} is running. Press Ctrl+C to stop.")
         offset: int | None = None
