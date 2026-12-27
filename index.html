@@ -734,9 +734,14 @@
     if (deferredInstall) {
       deferredInstall.prompt();
       deferredInstall.userChoice.then(function(){ deferredInstall = null; });
-    } else {
-      showInstallHelp();
+      return;
     }
+    showInstallHelp();
+    // Inside Telegram the home-screen install must happen in Safari/Chrome,
+    // so open the app page in the phone browser where Share -> Add to Home Screen works.
+    var url = "https://refersetu.onrender.com/?install=1";
+    if (tg && tg.openLink) { tg.openLink(url); }
+    else { window.open(url, "_blank"); }
   });
   if (params.get("install") === "1") { setTimeout(showInstallHelp, 600); }
   function gameShow(t){ var m=$("game-msg"); m.innerHTML=t; m.classList.remove("hidden"); }
