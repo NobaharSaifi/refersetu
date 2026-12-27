@@ -582,7 +582,7 @@ class Store:
         return int(row["c"])
 
     def credit_ad_reward(self, telegram_id: int, amount: int, daily_limit: int) -> tuple[bool, str]:
-        if not self.get_user(telegram_id):
+        if not self.conn.execute("SELECT 1 FROM users WHERE telegram_id=?", (telegram_id,)).fetchone():
             return False, "user_not_found"
         if self.ad_rewards_today(telegram_id) >= daily_limit:
             return False, "daily_limit"
@@ -609,7 +609,7 @@ class Store:
         return int(row["c"])
 
     def start_game(self, telegram_id: int) -> tuple[int | None, str]:
-        if not self.get_user(telegram_id):
+        if not self.conn.execute("SELECT 1 FROM users WHERE telegram_id=?", (telegram_id,)).fetchone():
             return None, "user_not_found"
         if self.game_plays_today(telegram_id) >= 3:
             return None, "daily_limit"
