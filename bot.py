@@ -1016,9 +1016,38 @@ def make_miniapp_server(
             self.wfile.write(body)
 
         def _auth(self, params: dict[str, Any]) -> int | None:
-            return verify_miniapp_params(
+            uid = verify_miniapp_params(
                 params.get("uid"), params.get("exp"), params.get("sig"), secret
             )
+            if uid is not None:
+                return uid
+            return self._auth_init_data(params.get("init_data"))
+
+        def _auth_init_data(self, init_data: Any) -> int | None:
+            """Verify Telegram WebApp initData (works from any button)."""
+            token = config.token
+            if not token or not isinstance(init_data, str) or not init_data:
+                return None
+            try:
+                pairs = dict(urllib.parse.parse_qsl(init_data, keep_blank_values=True))
+                given_hash = pairs.pop("hash", "")
+                check = "\n".join(f"{k}={pairs[k]}" for k in sorted(pairs))
+                secret_key = hmac.new(b"WebAppData", token.encode(), hashlib.sha256).digest()
+                calc = hmac.new(secret_key, check.encode(), hashlib.sha256).hexdigest()
+                if not hmac.compare_digest(calc, given_hash):
+                    return None
+                user = json.loads(pairs.get("user", "{}"))
+                telegram_id = int(user["id"])
+            except Exception:
+                return None
+            store = Store(config.database_path)
+            try:
+                store.register_user(telegram_id, user.get("username"),
+                                    user.get("first_name"), None,
+                                    config.referral_reward, 0)
+            finally:
+                store.close()
+            return telegram_id
 
         def do_GET(self) -> None:  # noqa: N802 - http.server API
             parsed = urllib.parse.urlparse(self.path)

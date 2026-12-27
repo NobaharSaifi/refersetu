@@ -344,10 +344,17 @@
     $("loading").classList.add("hidden");
     $("gate").classList.remove("hidden");
   }
-  if (!uid || !exp || !sig) { showGate(); return; }
+  var initData = (tg && tg.initData) ? tg.initData : "";
+  if ((!uid || !exp || !sig) && !initData) { showGate(); return; }
 
   function authQuery(){
-    return "uid=" + encodeURIComponent(uid) + "&exp=" + encodeURIComponent(exp) + "&sig=" + encodeURIComponent(sig);
+    return "uid=" + encodeURIComponent(uid || "") + "&exp=" + encodeURIComponent(exp || "") +
+      "&sig=" + encodeURIComponent(sig || "") + "&init_data=" + encodeURIComponent(initData);
+  }
+  function authBody(extra){
+    var b = {uid: uid, exp: exp, sig: sig, init_data: initData};
+    if (extra) for (var k in extra) b[k] = extra[k];
+    return b;
   }
 
   function render(data){
@@ -621,7 +628,7 @@
     fetch("/api/withdraw", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({uid: uid, exp: exp, sig: sig, payout_detail: detail, amount: amount})
+      body: JSON.stringify(authBody({payout_detail: detail, amount: amount}))
     })
       .then(function(r){ return r.json().then(function(j){ return {status: r.status, body: j}; }); })
       .then(function(res){
@@ -659,7 +666,7 @@
     fetch("/api/support", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({uid: uid, exp: exp, sig: sig, message: message})
+      body: JSON.stringify(authBody({message: message}))
     })
       .then(function(r){ return r.json().then(function(j){ return {status: r.status, body: j}; }); })
       .then(function(res){
@@ -692,7 +699,7 @@
     var controller = window.Adsgram.init({ blockId: ads.block_id });
     controller.show().then(function(){
       return fetch("/api/ad-reward", {method:"POST", headers:{"Content-Type":"application/json"},
-        body: JSON.stringify({uid: uid, exp: exp, sig: sig})});
+        body: JSON.stringify(authBody())});
     }).then(function(r){ return r.json(); }).then(function(d){
       if (d && d.ok) {
         show("🎉 ₹1 added to your wallet!");
@@ -734,7 +741,7 @@
   if (params.get("install") === "1") { setTimeout(showInstallHelp, 600); }
   function gameShow(t){ var m=$("game-msg"); m.innerHTML=t; m.classList.remove("hidden"); }
   function gamePost(path, extra){
-    var body = {uid: uid, exp: exp, sig: sig};
+    var body = authBody();
     if (extra) for (var k in extra) body[k]=extra[k];
     return fetch(path, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)})
       .then(function(r){ return r.json(); });
