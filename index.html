@@ -877,7 +877,7 @@
       if(gameRunning) return;
       gameRunning=true;
       gamePost("/api/game/start").then(function(d){
-        if(d&&d.ok){ closeHub(); launchGame(name); }
+        if(d&&d.ok){ closeHub(); showInterstitialAd(function(){ launchGame(name); }); }
         else{
           gameRunning=false;
           if(d&&d.error==="daily_limit") gameShow("❤️ All 3 lives used today. Come back tomorrow for 3 new lives!");
@@ -912,7 +912,7 @@
       if(reward) haptic("success");
       $("game-start-btn").textContent="🎮 Play Games • Use 1 Life";
       load();
-      openHub();
+      showInterstitialAd(openHub);
     }).catch(function(){
       $("game-stage").classList.add("hidden");
       gameShow("Score could not be saved. Please try again.");
@@ -1340,23 +1340,20 @@
     G.cleanup=function(){ over=true; };
     G.raf=requestAnimationFrame(tick);
   }
-  // Adsgram interstitial: once per session, shortly after app load.
-  (function(){
-    var shown = false;
-    try { shown = sessionStorage.getItem("rs_int_ad") === "1"; } catch(e) {}
-    if (shown) return;
-    function showInterstitial(retries){
-      if (!window.Adsgram) {
-        if (retries > 0) setTimeout(function(){ showInterstitial(retries - 1); }, 3000);
-        return;
-      }
-      try { sessionStorage.setItem("rs_int_ad", "1"); } catch(e) {}
-      try {
-        window.Adsgram.init({ blockId: "int-68610" }).show().catch(function(){});
-      } catch(e) {}
-    }
-    setTimeout(function(){ showInterstitial(2); }, 5000);
-  })();
+  // Adsgram interstitial: shown when a game starts and when a game
+  // finishes (never on app load, so users are not disturbed on entry).
+  function showInterstitialAd(done){
+    var finished=false;
+    function finish(){ if(!finished){ finished=true; if(done) done(); } }
+    if(!window.Adsgram){ finish(); return; }
+    try{
+      var p=window.Adsgram.init({ blockId: "int-68610" }).show();
+      if(p&&p.then){ p.then(finish).catch(finish); }
+      else finish();
+    }catch(e){ finish(); }
+    // Safety: never leave the user stuck if the ad promise never settles.
+    setTimeout(finish, 60000);
+  }
   load();
 })();
 </script>
