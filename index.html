@@ -88,6 +88,15 @@
   .row .name{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .row .date{font-size:12px;color:var(--muted);margin-top:2px}
   .row .amt{font-weight:800;color:var(--green);font-size:16px}
+  .task-row{display:flex;align-items:center;gap:12px;padding:14px 2px;border-bottom:1px solid rgba(255,255,255,.07)}
+  .task-row:last-child{border-bottom:0}
+  .task-row .who{flex:1;min-width:0}
+  .task-row .name{font-weight:700}
+  .task-row .date{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.5}
+  .task-btn{border:0;cursor:pointer;border-radius:12px;padding:10px 14px;font-weight:800;font-size:13px;white-space:nowrap;
+    background:linear-gradient(135deg,var(--gold2),var(--gold) 55%,#c99a2e);color:#2a1c00}
+  .task-btn.done{background:rgba(74,222,128,.15);color:#4ade80;pointer-events:none}
+  .task-btn[disabled]{opacity:.55;pointer-events:none}
   .empty{text-align:center;padding:34px 12px;color:var(--muted)}
   .empty .big{font-size:44px;margin-bottom:10px}
   .empty .title{color:var(--text);font-weight:800;font-size:17px;margin-bottom:6px}
@@ -304,6 +313,13 @@
         <p class="sub" style="margin:8px 0 0;line-height:1.6">Watch a short ad and earn <b style="color:var(--gold2)">₹1</b> instantly. <span id="ad-status"></span></p>
         <button class="btn btn-gold" id="ad-btn">📺 Watch Ad • Earn ₹1</button>
         <p class="sub hidden" id="ad-msg" style="margin-top:10px"></p>
+      </div>
+
+      <div class="card" id="tasks-card">
+        <div class="label">🎯 Tasks &amp; Earn</div>
+        <p class="sub" style="margin:8px 0 0;line-height:1.6">Complete simple tasks and earn <b style="color:var(--gold2)">free rewards</b> in your wallet.</p>
+        <div id="tasks-list" style="margin-top:6px"><p class="sub" style="margin-top:10px">Loading tasks…</p></div>
+        <p class="sub hidden" id="tasks-msg" style="margin-top:10px;line-height:1.7"></p>
       </div>
 
       <div class="card" id="event-card">
@@ -545,6 +561,66 @@
       $("locked-count").textContent = data.referral_count + " / " + data.withdrawal_target + " referrals";
       requestAnimationFrame(function(){ $("locked-bar").style.width = pct + "%"; });
     }
+    loadTasks();
+  }
+
+  function renderTasks(tasks){
+    var box = $("tasks-list");
+    if (!tasks || !tasks.length) {
+      box.innerHTML = '<p class="sub" style="margin-top:10px">No tasks right now. New tasks coming soon 👑</p>';
+      return;
+    }
+    box.innerHTML = tasks.map(function(t){
+      var btn = t.completed
+        ? '<button class="task-btn done">✅ Done</button>'
+        : '<button class="task-btn" data-task="' + esc(t.id) + '" data-url="' + esc(t.url || "") + '">Claim ' + money(t.reward) + '</button>';
+      return '<div class="task-row"><div class="who"><div class="name">' + esc(t.title) + '</div>' +
+        '<div class="date">' + esc(t.description || "") + '</div></div>' +
+        '<div class="amt" style="font-weight:800;color:var(--green)">+' + money(t.reward) + '</div>' + btn + '</div>';
+    }).join("");
+    box.querySelectorAll("button[data-task]").forEach(function(btn){
+      btn.addEventListener("click", function(){ claimTask(btn); });
+    });
+  }
+  function tasksMsg(text){
+    var el = $("tasks-msg");
+    el.textContent = text;
+    el.classList.remove("hidden");
+  }
+  function loadTasks(){
+    fetch("/api/tasks?" + authQuery(), {headers: {"Accept": "application/json"}})
+      .then(function(r){ return r.json(); })
+      .then(function(j){ if (j && j.ok) renderTasks(j.tasks); })
+      .catch(function(){});
+  }
+  function claimTask(btn){
+    var taskId = btn.dataset.task, url = btn.dataset.url;
+    btn.disabled = true;
+    btn.textContent = "Checking…";
+    fetch("/api/tasks/complete", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(authBody({task_id: taskId}))})
+      .then(function(r){ return r.json().then(function(j){ return {status: r.status, body: j}; }); })
+      .then(function(res){
+        var j = res.body || {};
+        if (j.tasks) renderTasks(j.tasks);
+        if (res.status === 200 && j.ok) {
+          haptic("success");
+          tasksMsg(j.message || "🎉 Task complete!");
+          load();
+        } else {
+          tasksMsg(j.message || "Please complete the task first, then tap Claim.");
+          if (url) {
+            if (tg && tg.openTelegramLink && url.indexOf("https://t.me/") === 0) tg.openTelegramLink(url);
+            else window.open(url, "_blank");
+          }
+          loadTasks();
+        }
+      })
+      .catch(function(){
+        tasksMsg("Network error. Please try again.");
+        btn.disabled = false;
+        loadTasks();
+      });
   }
 
   function load(tries){

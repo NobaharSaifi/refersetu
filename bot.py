@@ -215,6 +215,26 @@ class Store:
                     decided_at TEXT
                 );
 
+                CREATE TABLE IF NOT EXISTS tasks (
+                    id TEXT PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    description TEXT NOT NULL DEFAULT '',
+                    reward INTEGER NOT NULL CHECK (reward >= 0),
+                    kind TEXT NOT NULL DEFAULT 'link',
+                    url TEXT NOT NULL DEFAULT '',
+                    active INTEGER NOT NULL DEFAULT 1,
+                    sort_order INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+
+                CREATE TABLE IF NOT EXISTS task_completions (
+                    telegram_id INTEGER NOT NULL REFERENCES users(telegram_id),
+                    task_id TEXT NOT NULL REFERENCES tasks(id),
+                    reward INTEGER NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (telegram_id, task_id)
+                );
+
                 CREATE INDEX IF NOT EXISTS idx_referrals_referrer
                     ON referrals(referrer_id);
                 CREATE INDEX IF NOT EXISTS idx_transactions_user
@@ -233,6 +253,20 @@ class Store:
                 self.conn.execute(
                     "ALTER TABLE withdrawal_requests "
                     "ADD COLUMN fee INTEGER NOT NULL DEFAULT 0"
+                )
+            with self.conn:
+                self.conn.executemany(
+                    """INSERT OR IGNORE INTO tasks
+                       (id, title, description, reward, kind, url, sort_order)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    [
+                        ("join_channel", "📢 Join Official Channel",
+                         "Join @ReferSetuOfficial for daily updates and offers.",
+                         5, "join_channel", "https://t.me/ReferSetuOfficial", 1),
+                        ("watch_ad", "📺 Watch an Ad",
+                         "Watch one ad in the Watch Ad & Earn card.",
+                         2, "watch_ad", "", 2),
+                    ],
                 )
 
     def register_user(
@@ -593,6 +627,74 @@ class Store:
         )
         self.conn.commit()
         return True, "credited"
+
+    def list_tasks(self, telegram_id: int) -> list[dict[str, Any]]:
+        rows = self.conn.execute(
+            """
+            SELECT t.id, t.title, t.description, t.reward, t.kind, t.url,
+                   CASE WHEN c.task_id IS NULL THEN 0 ELSE 1 END AS completed
+            FROM tasks t
+            LEFT JOIN task_completions c
+              ON c.task_id = t.id AND c.telegram_id = ?
+            WHERE t.active = 1
+            ORDER BY t.sort_order ASC, t.created_at ASC
+            """,
+            (telegram_id,),
+        ).fetchall()
+        return [
+            {**dict(row), "reward": int(row["reward"]),
+             "completed": bool(row["completed"])}
+            for row in rows
+        ]
+
+    def get_task(self, task_id: str) -> dict[str, Any] | None:
+        row = self.conn.execute(
+            "SELECT * FROM tasks WHERE id = ? AND active = 1", (task_id,)
+        ).fetchone()
+        return dict(row) if row else None
+
+    def add_task(self, task_id: str, title: str, description: str,
+                 reward: int, kind: str = "link", url: str = "") -> bool:
+        """Admin helper: add a new task users can complete once."""
+        if reward < 0 or not task_id or not title:
+            return False
+        with self.conn:
+            cur = self.conn.execute(
+                """INSERT OR IGNORE INTO tasks
+                   (id, title, description, reward, kind, url, sort_order)
+                   VALUES (?, ?, ?, ?, ?, ?,
+                           (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM tasks))""",
+                (task_id, title, description, reward, kind, url),
+            )
+        return cur.rowcount > 0
+
+    def has_watched_ad(self, telegram_id: int) -> bool:
+        row = self.conn.execute(
+            "SELECT 1 FROM transactions WHERE telegram_id=? AND kind='ad_reward' LIMIT 1",
+            (telegram_id,),
+        ).fetchone()
+        return row is not None
+
+    def complete_task(self, telegram_id: int, task_id: str) -> tuple[bool, str, int]:
+        """Credit a task reward once. Returns (ok, code, reward)."""
+        task = self.get_task(task_id)
+        if task is None:
+            return False, "task_not_found", 0
+        if not self.conn.execute(
+            "SELECT 1 FROM users WHERE telegram_id=?", (telegram_id,)
+        ).fetchone():
+            return False, "user_not_found", 0
+        reward = int(task["reward"])
+        try:
+            with self.conn:
+                self.conn.execute(
+                    "INSERT INTO task_completions (telegram_id, task_id, reward) VALUES (?, ?, ?)",
+                    (telegram_id, task_id, reward),
+                )
+                self._credit_locked(telegram_id, reward, "task_reward", None)
+        except sqlite3.IntegrityError:
+            return False, "already_completed", 0
+        return True, "credited", reward
 
     def game_plays_today(self, telegram_id: int) -> int:
         row = self.conn.execute(
@@ -989,6 +1091,22 @@ def miniapp_withdraw(
     }, request
 
 
+def verify_channel_member(config: Config, telegram_id: int) -> bool:
+    """True if the user is a member of the official channel."""
+    url = channel_url() or "https://t.me/ReferSetuOfficial"
+    username = url.rstrip("/").rsplit("/", 1)[-1]
+    chat_id = username if username.startswith("@") else f"@{username}"
+    try:
+        member = TelegramAPI(config.token, config.credential_name).call(
+            "getChatMember", {"chat_id": chat_id, "user_id": telegram_id}
+        )
+    except Exception:
+        return False
+    return isinstance(member, dict) and member.get("status") in {
+        "member", "administrator", "creator",
+    }
+
+
 def make_miniapp_server(
     config: Config,
     secret: bytes,
@@ -1086,6 +1204,22 @@ def make_miniapp_server(
                 self.end_headers()
                 self.wfile.write(body)
                 return
+            if parsed.path == "/api/tasks":
+                query = {
+                    key: values[0]
+                    for key, values in urllib.parse.parse_qs(parsed.query).items()
+                }
+                telegram_id = self._auth(query)
+                if telegram_id is None:
+                    self._send_json(401, {"ok": False, "error": "unauthorized"})
+                    return
+                store = Store(config.database_path)
+                try:
+                    tasks = store.list_tasks(telegram_id)
+                finally:
+                    store.close()
+                self._send_json(200, {"ok": True, "tasks": tasks})
+                return
             if parsed.path == "/api/me":
                 query = {
                     key: values[0]
@@ -1117,7 +1251,7 @@ def make_miniapp_server(
 
         def do_POST(self) -> None:  # noqa: N802 - http.server API
             parsed = urllib.parse.urlparse(self.path)
-            if parsed.path not in {"/api/withdraw", "/api/support", "/api/ad-reward", "/api/game/start", "/api/game/guess", "/api/game/finish"}:
+            if parsed.path not in {"/api/withdraw", "/api/support", "/api/ad-reward", "/api/game/start", "/api/game/guess", "/api/game/finish", "/api/tasks/complete"}:
                 self._send_json(404, {"ok": False, "error": "not_found"})
                 return
             try:
@@ -1142,6 +1276,43 @@ def make_miniapp_server(
                     "error": "unauthorized",
                     "message": "This link has expired or is invalid. Please tap Open ReferSetu App in the bot again.",
                 })
+                return
+            if parsed.path == "/api/tasks/complete":
+                task_id = data.get("task_id")
+                if not isinstance(task_id, str) or not task_id:
+                    self._send_json(400, {"ok": False, "error": "bad_task"})
+                    return
+                store = Store(config.database_path)
+                try:
+                    task = store.get_task(task_id)
+                    if task is None:
+                        self._send_json(404, {"ok": False, "error": "task_not_found",
+                                              "message": "This task is no longer available."})
+                        return
+                    kind = task.get("kind") or "link"
+                    if kind == "join_channel" and not verify_channel_member(config, telegram_id):
+                        self._send_json(400, {"ok": False, "error": "not_joined",
+                                              "message": "Please join the official channel first, then tap Claim."})
+                        return
+                    if kind == "watch_ad" and not store.has_watched_ad(telegram_id):
+                        self._send_json(400, {"ok": False, "error": "ad_not_watched",
+                                              "message": "Watch one ad first, then tap Claim."})
+                        return
+                    ok, code, reward = store.complete_task(telegram_id, task_id)
+                    wallet = store.wallet(telegram_id)
+                    balance = wallet["balance"] if wallet else None
+                    tasks = store.list_tasks(telegram_id)
+                finally:
+                    store.close()
+                if not ok:
+                    message = ("✅ Task already completed." if code == "already_completed"
+                               else "Could not complete this task. Please try again.")
+                    self._send_json(400, {"ok": False, "error": code, "message": message,
+                                          "balance": balance, "tasks": tasks})
+                    return
+                self._send_json(200, {"ok": True, "reward": reward, "balance": balance,
+                                      "message": f"🎉 Task complete! {money(reward)} added to your wallet.",
+                                      "tasks": tasks})
                 return
             if parsed.path == "/api/ad-reward":
                 store = Store(config.database_path)
