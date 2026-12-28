@@ -1340,6 +1340,23 @@
     G.cleanup=function(){ over=true; };
     G.raf=requestAnimationFrame(tick);
   }
+  // Adsgram interstitial: once per session, shortly after app load.
+  (function(){
+    var shown = false;
+    try { shown = sessionStorage.getItem("rs_int_ad") === "1"; } catch(e) {}
+    if (shown) return;
+    function showInterstitial(retries){
+      if (!window.Adsgram) {
+        if (retries > 0) setTimeout(function(){ showInterstitial(retries - 1); }, 3000);
+        return;
+      }
+      try { sessionStorage.setItem("rs_int_ad", "1"); } catch(e) {}
+      try {
+        window.Adsgram.init({ blockId: "int-68610" }).show().catch(function(){});
+      } catch(e) {}
+    }
+    setTimeout(function(){ showInterstitial(2); }, 5000);
+  })();
   load();
 })();
 </script>
