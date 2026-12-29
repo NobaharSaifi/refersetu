@@ -608,22 +608,24 @@ class Store:
         ).fetchall()
         return [dict(row) for row in rows]
 
-    def ad_rewards_today(self, telegram_id: int) -> int:
+    def ad_rewards_today(self, telegram_id: int, kind: str = "ad_reward") -> int:
         row = self.conn.execute(
-            "SELECT COUNT(*) AS c FROM transactions WHERE telegram_id=? AND kind='ad_reward' AND date(created_at)=date('now')",
-            (telegram_id,),
+            "SELECT COUNT(*) AS c FROM transactions WHERE telegram_id=? AND kind=? AND date(created_at)=date('now')",
+            (telegram_id, kind),
         ).fetchone()
         return int(row["c"])
 
-    def credit_ad_reward(self, telegram_id: int, amount: int, daily_limit: int) -> tuple[bool, str]:
+    def credit_ad_reward(self, telegram_id: int, amount: int, daily_limit: int, kind: str = "ad_reward") -> tuple[bool, str]:
+        if kind not in {"ad_reward", "monetag_reward"}:
+            return False, "bad_network"
         if not self.conn.execute("SELECT 1 FROM users WHERE telegram_id=?", (telegram_id,)).fetchone():
             return False, "user_not_found"
-        if self.ad_rewards_today(telegram_id) >= daily_limit:
+        if self.ad_rewards_today(telegram_id, kind) >= daily_limit:
             return False, "daily_limit"
         self.conn.execute("UPDATE users SET balance=balance+? WHERE telegram_id=?", (amount, telegram_id))
         self.conn.execute(
-            "INSERT INTO transactions (telegram_id, amount, kind, related_user_id) VALUES (?, ?, 'ad_reward', NULL)",
-            (telegram_id, amount),
+            "INSERT INTO transactions (telegram_id, amount, kind, related_user_id) VALUES (?, ?, ?, NULL)",
+            (telegram_id, amount, kind),
         )
         self.conn.commit()
         return True, "credited"
@@ -1008,8 +1010,10 @@ def miniapp_me_payload(
         "ads": {
             "block_id": adsgram_block_id(),
             "reward": 1,
-            "daily_limit": 5,
+            "daily_limit": 25,
             "watched_today": store.ad_rewards_today(telegram_id),
+            "monetag_daily_limit": 25,
+            "monetag_watched_today": store.ad_rewards_today(telegram_id, "monetag_reward"),
         },
         "referral_link": f"https://t.me/{bot_username}?start=ref_{telegram_id}",
         "history": history,
@@ -1105,6 +1109,163 @@ def verify_channel_member(config: Config, telegram_id: int) -> bool:
     return isinstance(member, dict) and member.get("status") in {
         "member", "administrator", "creator",
     }
+
+
+def auto_support_reply(store: Store, telegram_id: int, text: str) -> str | None:
+    """Instant FAQ answer for common support questions, or None to escalate to admin.
+
+    Answers use the user's own wallet data so most queries solve themselves
+    without waking the admin. Only unmatched or account-specific problems
+    (fraud, approved-but-unpaid, explicit request for a human) escalate.
+    """
+    t = " " + re.sub(r"[^a-z0-9 ]", " ", text.lower()) + " "
+    def has(*words: str) -> bool:
+        return any(re.search(r"\b" + re.escape(w) + r"\b", t) for w in words)
+    if has("team", "human", "admin", "agent", "real person", "baat karni", "baat karo"):
+        return None
+    if has("fraud", "scam hua", "hack", "cheat", "dhokha", "approved but", "approve ho gaya par", "payment nahi aaya", "paise nahi aaye", "paisa nahi aaya"):
+        return None
+    wallet = store.wallet(telegram_id) or {}
+    balance = int(wallet.get("balance") or 0)
+    referrals = int(wallet.get("referral_count") or 0)
+    footer = "\n\nStill need help? Write 'team' and our team will reply here."
+    if has("withdraw", "payout", "payment", "cashout", "cash out", "paise kab", "paisa kab", "kab milega", "kab milegi", "unlock"):
+        pending = store.pending_withdrawal_for(telegram_id)
+        if pending:
+            return (f"🏦 Your withdrawal of {money(int(pending['amount']))} is pending confirmation. "
+                    f"You will receive {money(int(pending['amount']) - int(pending['fee']))} on your Paytm/UPI. "
+                    f"{PAYOUT_SCHEDULE_TEXT} We will message you here once it is approved." + footer)
+        if referrals < 15:
+            return (f"🔓 Withdrawal unlocks after 15 referrals. You have {referrals}/15 — "
+                    f"{15 - referrals} more to go! Minimum withdrawal is ₹1,300 with a ₹15 charge, "
+                    f"paid to Paytm/UPI. {PAYOUT_SCHEDULE_TEXT}" + footer)
+        return (f"🎉 Your withdrawal is unlocked! Your balance is {money(balance)}. "
+                f"Open the Withdraw tab, slide to unlock, choose an amount (minimum ₹1,300, ₹15 charge) "
+                f"and enter your Paytm/UPI detail for receiving the payout. {PAYOUT_SCHEDULE_TEXT}" + footer)
+    if has("referral", "refer", "invite", "friend", "dost", "count nahi", "add nahi"):
+        return (f"👥 You have {referrals} successful referral(s). A referral counts only when a new friend "
+                f"opens your personal referral link and starts the bot for the first time. "
+                f"Friends who already used the bot, or your own second account, do not count. "
+                f"Share your link from the Home tab — referrals are unlimited." + footer)
+    if has("ad", "ads", "watch", "video dekh"):
+        watched = store.ad_rewards_today(telegram_id) + store.ad_rewards_today(telegram_id, "monetag_reward")
+        return (f"📺 Watch the full ad to earn ₹1 instantly — closing early gives no reward. "
+                f"You can watch up to 50 ads a day (25 + 25 in Ads to Earn). "
+                f"You have watched {watched} rewarded ad(s) today. The limit resets tomorrow. "
+                f"If an ad does not load, wait a few minutes and try again." + footer)
+    if has("game", "play", "mines", "snake", "2048", "tower", "life", "lives"):
+        return ("🎮 You get 3 game lives every day in the Royal Game Hub. "
+                "Score 30+ to win ₹5, 60+ to win ₹7, 100+ to win ₹10 — one win reward per day. "
+                "Lives reset tomorrow." + footer)
+    if has("task", "channel join", "join kiya", "claim"):
+        return ("🎯 In Tasks & Earn: join the official channel and tap Claim to get ₹5, "
+                "and watch an ad to claim ₹2. Each task can be completed once. "
+                "If Claim says join first, join @ReferSetuOfficial, wait a few seconds, then claim again." + footer)
+    if has("balance", "wallet", "kitna hai", "kitne paise", "earning", "earned"):
+        return (f"👑 Your balance is {money(balance)} with {referrals} referral(s). "
+                f"Earn more from referrals, ads (up to 50/day), games and tasks — all on the Home tab." + footer)
+    if has("app open", "open nahi", "nahi khul", "login", "gate", "blank", "load nahi", "error"):
+        return ("📱 Open the app only from the bot's Launch App button or the blue menu button — "
+                "old links stop working. If it still does not load, close Telegram fully, reopen it, "
+                "and tap Launch App again. Updating Telegram also helps." + footer)
+    if has("otp", "password", "pay kar", "charge manga", "token", "stage fee"):
+        return ("🛡️ ReferSetu never asks for your password, OTP, or any payment to unlock or receive "
+                "your withdrawal. Anyone asking for money in our name is a fraud — do not pay, "
+                "and write 'team' here to report it." + footer)
+    if has("event", "launch", "offer", "last date", "kab tak"):
+        return (f"🎉 The Royal Launch Event runs till {EVENT_END_TEXT}. "
+                f"Withdrawal confirmation date: {PAYOUT_CONFIRM_TEXT}. {PAYOUT_SCHEDULE_TEXT}" + footer)
+    if has("download", "install", "home screen"):
+        return ("📲 Tap Download App on the Home tab. On iPhone it opens in Safari — tap Share, "
+                "then Add to Home Screen. On Android tap Install / Add to Home screen. "
+                "The ReferSetu icon will appear on your home screen." + footer)
+    if has("channel", "telegram channel"):
+        return ("📢 Our official channel is @ReferSetuOfficial — daily updates and payout news are posted there." + footer)
+    if has("hi", "hello", "hii", "hey", "namaste", "help", "madad"):
+        return ("🛟 Hello! I can answer instantly about: withdrawal & payout dates, referrals, "
+                "ads, games, tasks, balance, or app problems. Just ask your question — "
+                "or write 'team' to talk to our team." )
+    return None
+
+
+def ai_support_reply(store: Store, telegram_id: int, text: str) -> str | None:
+    """AI answer (Gemini free tier) for questions the FAQ does not cover.
+
+    Returns None when no API key is configured or the call fails, so the
+    caller can fall back to escalating to the admin. The model only gets
+    ReferSetu facts plus this user's own wallet summary; it must never ask
+    for OTP/password/payment or invent offers.
+    """
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return None
+    model = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
+    wallet = store.wallet(telegram_id) or {}
+    pending = store.pending_withdrawal_for(telegram_id)
+    user_facts = (
+        f"User balance: {money(int(wallet.get('balance') or 0))}. "
+        f"Referrals: {int(wallet.get('referral_count') or 0)}/15. "
+        f"Rewarded ads watched today: "
+        f"{store.ad_rewards_today(telegram_id) + store.ad_rewards_today(telegram_id, 'monetag_reward')}. "
+        + (f"Pending withdrawal: {money(int(pending['amount']))}." if pending else "No pending withdrawal.")
+    )
+    system = (
+        "You are the friendly 24/7 support assistant of ReferSetu, a Telegram referral "
+        "rewards app. Reply in the same language the user writes in (English, Hindi or "
+        "Hinglish), in under 120 words, warm and clear. Facts you must use exactly: "
+        "referrals are unlimited and a referral counts when a new friend starts the bot "
+        "from the user's personal link; withdrawal unlocks after 15 referrals, minimum "
+        "withdrawal Rs 1,300, charge Rs 15, paid manually to Paytm/UPI; payouts are "
+        "confirmed on the 1st and 15th of every month; Royal Launch Event ends "
+        "24 January 2027 with withdrawal confirmation on 25 January 2027; users can watch "
+        "up to 50 rewarded ads a day (25 + 25) earning Rs 1 per full ad; games give 3 "
+        "lives a day, score 30+ wins Rs 5, 60+ wins Rs 7, 100+ wins Rs 10, one win a day; "
+        "tasks: join official channel @ReferSetuOfficial claim Rs 5, watch an ad claim Rs 2, "
+        "each once. Never ask for OTP, password, or any payment to unlock or receive "
+        "withdrawal, and warn users never to pay anyone. Never invent offers, dates, "
+        "amounts or guarantees. Never reveal admin or owner personal details. If the "
+        "problem needs account action you cannot do, or you do not know, say so honestly "
+        "and tell the user to write 'team' to reach the human team. "
+        + user_facts
+    )
+    payload = json.dumps({
+        "system_instruction": {"parts": [{"text": system}]},
+        "contents": [{"role": "user", "parts": [{"text": text[:1000]}]}],
+        "generationConfig": {"maxOutputTokens": 400, "temperature": 0.4},
+    }).encode("utf-8")
+    request = urllib.request.Request(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+        data=payload,
+        headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            data = json.loads(response.read().decode("utf-8"))
+        parts = data["candidates"][0]["content"]["parts"]
+        answer = "".join(part.get("text", "") for part in parts).strip()
+    except Exception as exc:
+        print(f"AI support failed: {exc}", file=sys.stderr)
+        return None
+    if not answer:
+        return None
+    return answer[:1500] + "\n\nStill need help? Write 'team' and our team will reply here."
+
+
+def support_reply(store: Store, telegram_id: int, text: str) -> str | None:
+    """FAQ first (exact, instant), then AI for anything else, else escalate."""
+    faq = auto_support_reply(store, telegram_id, text)
+    if faq is not None:
+        return faq
+    # auto_support_reply returns None both for unmatched questions and for
+    # serious/escalation cases; only send unmatched ones to the AI.
+    t = " " + re.sub(r"[^a-z0-9 ]", " ", text.lower()) + " "
+    escalate = ("team", "human", "admin", "agent", "real person", "baat karni",
+                "baat karo", "fraud", "hack", "cheat", "dhokha",
+                "payment nahi aaya", "paise nahi aaye", "paisa nahi aaya")
+    if any(re.search(r"\b" + re.escape(w) + r"\b", t) for w in escalate):
+        return None
+    return ai_support_reply(store, telegram_id, text)
 
 
 def make_miniapp_server(
@@ -1317,9 +1478,11 @@ def make_miniapp_server(
             if parsed.path == "/api/ad-reward":
                 store = Store(config.database_path)
                 try:
-                    ok, code = store.credit_ad_reward(telegram_id, 1, 5)
+                    network = str(data.get("network") or "adsgram")
+                    kind = "monetag_reward" if network == "monetag" else "ad_reward"
+                    ok, code = store.credit_ad_reward(telegram_id, 1, 25, kind)
                     balance = store.wallet(telegram_id)["balance"] if ok else None
-                    watched = store.ad_rewards_today(telegram_id)
+                    watched = store.ad_rewards_today(telegram_id, kind)
                 finally:
                     store.close()
                 if not ok:
@@ -1395,6 +1558,14 @@ def make_miniapp_server(
                         "error": "invalid_message",
                         "message": "Please write your message first.",
                     })
+                    return
+                store = Store(config.database_path)
+                try:
+                    auto_reply = support_reply(store, telegram_id, message.strip())
+                finally:
+                    store.close()
+                if auto_reply is not None:
+                    self._send_json(200, {"ok": True, "auto": True, "message": auto_reply})
                     return
                 if notify_support is not None:
                     try:
@@ -1952,6 +2123,10 @@ class ReferralBot:
                 return
             if text and not command.startswith("/"):
                 self.store.clear_state(user_id)
+                auto_reply = support_reply(self.store, user_id, text[:1000])
+                if auto_reply is not None:
+                    self.send(chat_id, auto_reply, self.main_keyboard(user_id))
+                    return
                 try:
                     self.notify_admins_support(user_id, text[:1000])
                     self.send(
@@ -2073,9 +2248,10 @@ class ReferralBot:
             self.store.set_state(user_id, "awaiting_support")
             self.send(
                 chat_id,
-                "🛟 24/7 Support\n\n"
-                "Write your problem or question in the next message. "
-                "Our team will reply here in the bot as soon as possible.\n\n"
+                "💬 Help & Query — AI Chat Support 24/7\n\n"
+                "Write your question in the next message. "
+                "Our AI assistant replies instantly. "
+                "Write 'team' anytime to reach our human team.\n\n"
                 "Send /cancel to cancel.",
             )
         elif command == "/reply" and user_id in self.config.admin_ids:
@@ -2142,7 +2318,7 @@ class ReferralBot:
                         f"👑 Welcome {name}! 👑\n\n"
                         "ReferSetu Official channel me aapka swagat hai. 🎉\n\n"
                         "💰 Unlimited doston ko refer karke reward kamao\n"
-                        "🎯 15 dost = ₹525, withdrawal unlock\n"
+                        "🎯 15 referrals par withdrawal unlock\n"
                         "🏦 Minimum withdrawal ₹1,300 • Charge ₹15\n"
                         "💸 Payment seedha Paytm / UPI par\n"
                         "🎉 Royal Launch Event — last date 24 January 2027\n"
@@ -2208,7 +2384,7 @@ class ReferralBot:
             self.api.call("setMyCommands", {"commands": [
                 {"command": "start", "description": "🚀 Start Earning — Open App"},
                 {"command": "event", "description": "👑 Royal Launch Event"},
-                {"command": "support", "description": "🛟 24/7 Support"},
+                {"command": "support", "description": "💬 Help & Query — AI Chat"},
                 {"command": "help", "description": "❓ Help"},
             ]})
         except Exception as exc:

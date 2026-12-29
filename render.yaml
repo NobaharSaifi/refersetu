@@ -26,3 +26,5 @@ services:
         value: "15"
       - key: ADSGRAM_BLOCK_ID
         value: "68435"
+      - key: GEMINI_API_KEY
+        sync: false
